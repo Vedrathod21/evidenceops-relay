@@ -1,0 +1,21 @@
+{
+  "evidence_id": "9937f9c8-a0b2-47c8-8917-5f7e79f7d5cd",
+  "control_ids": [
+    "A.5.1",
+    "CC6.1"
+  ],
+  "evidence_type": "policy",
+  "title": "Information Security Policy v1.2",
+  "description": "Approved IS Policy",
+  "content_hash": "7303bb30b79734b0327498d6a1909d10409fd43ebdea23b517c776d7d1fe213e",
+  "content_size": 675,
+  "source": "demo/sample_evidence/is_policy.txt",
+  "collector": "FileCollector",
+  "collected_at": "2026-12-28T17:47:43.606962+00:00",
+  "metadata": {},
+  "chain_hash": "c23ccfadc32b95f6a66970235aad435b069aedf056150acfe04e6f9e1a7d4a6f",
+  "previous_chain_hash": null,
+  "signature": "8c469c868290a84c80e504af6fcedf19d320cb62ec063f626295654871db2670925e509c479a0feac7c35ab9a9a895e1572848103c8ab9a5821412245c0a1802",
+  "public_key": "a05a7d7997ad7640125e4aecf35346c338df68ea776a99f72a989ed5345db838",
+  "version": "1.0"
+}

@@ -1,0 +1,91 @@
+{
+  "chain": [
+    {
+      "index": "0",
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "payload_hash": "80f202926b2ceaad773aa00a772a1837ac49c71f837a7edfddd07a1c9e3ee1a4",
+      "timestamp": "2026-12-28T17:47:43.606962+00:00",
+      "chain_hash": "c23ccfadc32b95f6a66970235aad435b069aedf056150acfe04e6f9e1a7d4a6f"
+    },
+    {
+      "index": "1",
+      "prev_hash": "c23ccfadc32b95f6a66970235aad435b069aedf056150acfe04e6f9e1a7d4a6f",
+      "payload_hash": "bfd019937d9cdddcf29a4bee5c9cdf2faaf973fc0394ab03ca1d35c0511c85b2",
+      "timestamp": "2026-12-28T17:47:44.706800+00:00",
+      "chain_hash": "a317f807192ee2fe3b5f60b185f869c8c74a9e57dc88feb2ce7aa846a554f5b8"
+    },
+    {
+      "index": "2",
+      "prev_hash": "a317f807192ee2fe3b5f60b185f869c8c74a9e57dc88feb2ce7aa846a554f5b8",
+      "payload_hash": "3ad9b463f2f4010283405bc6a7bb7421aeb1294e8a74716a282b7ad106022b17",
+      "timestamp": "2026-12-28T17:47:45.746514+00:00",
+      "chain_hash": "36901e9b904ed5de62ec661672765212db1efc8f8f1f1ef63cc677c0e95a54b6"
+    }
+  ],
+  "objects": {
+    "9937f9c8-a0b2-47c8-8917-5f7e79f7d5cd": {
+      "evidence_id": "9937f9c8-a0b2-47c8-8917-5f7e79f7d5cd",
+      "control_ids": [
+        "A.5.1",
+        "CC6.1"
+      ],
+      "evidence_type": "policy",
+      "title": "Information Security Policy v1.2",
+      "description": "Approved IS Policy",
+      "content_hash": "7303bb30b79734b0327498d6a1909d10409fd43ebdea23b517c776d7d1fe213e",
+      "content_size": 675,
+      "source": "demo/sample_evidence/is_policy.txt",
+      "collector": "FileCollector",
+      "collected_at": "2026-12-28T17:47:43.606962+00:00",
+      "metadata": {},
+      "chain_hash": "c23ccfadc32b95f6a66970235aad435b069aedf056150acfe04e6f9e1a7d4a6f",
+      "previous_chain_hash": null,
+      "signature": "8c469c868290a84c80e504af6fcedf19d320cb62ec063f626295654871db2670925e509c479a0feac7c35ab9a9a895e1572848103c8ab9a5821412245c0a1802",
+      "public_key": "a05a7d7997ad7640125e4aecf35346c338df68ea776a99f72a989ed5345db838",
+      "version": "1.0"
+    },
+    "8357c19d-7007-48e4-9642-1e739ecea00d": {
+      "evidence_id": "8357c19d-7007-48e4-9642-1e739ecea00d",
+      "control_ids": [
+        "CC6.2",
+        "A.8.2"
+      ],
+      "evidence_type": "access_review",
+      "title": "Q4 2026 Access Review",
+      "description": "Q4 2026 Access Review",
+      "content_hash": "6088ad968286028156b8a143c7fee90c82d1d017eaee3a684b99e5ef84060cb7",
+      "content_size": 231,
+      "source": "demo/sample_evidence/access_review.json",
+      "collector": "FileCollector",
+      "collected_at": "2026-12-28T17:47:44.706800+00:00",
+      "metadata": {},
+      "chain_hash": "a317f807192ee2fe3b5f60b185f869c8c74a9e57dc88feb2ce7aa846a554f5b8",
+      "previous_chain_hash": "c23ccfadc32b95f6a66970235aad435b069aedf056150acfe04e6f9e1a7d4a6f",
+      "signature": "91253e4328c8daa4fb063580d618dc57a997aacacea85824198835ab6f5699ffb4c5c66e11de01160f699c8ae1a48cd6e114a8bbbdf884af08f6b9f35b3ef303",
+      "public_key": "94c90c0306bc05418553380f5c806899b097098781e044397f1b37d0df6c9200",
+      "version": "1.0"
+    },
+    "bd5f46c4-88c3-43ca-b873-c5efb94b2d10": {
+      "evidence_id": "bd5f46c4-88c3-43ca-b873-c5efb94b2d10",
+      "control_ids": [
+        "CC8.1",
+        "A.8.9"
+      ],
+      "evidence_type": "change_request",
+      "title": "CR-2026-8841 Monitoring Rule",
+      "description": "CR-2026-8841 Monitoring Rule",
+      "content_hash": "f3b06423c22fb46016975cbf4f5147c9723769b1e07a97577cc0b08a1cafca64",
+      "content_size": 195,
+      "source": "demo/sample_evidence/change_ticket.txt",
+      "collector": "FileCollector",
+      "collected_at": "2026-12-28T17:47:45.746514+00:00",
+      "metadata": {},
+      "chain_hash": "36901e9b904ed5de62ec661672765212db1efc8f8f1f1ef63cc677c0e95a54b6",
+      "previous_chain_hash": "a317f807192ee2fe3b5f60b185f869c8c74a9e57dc88feb2ce7aa846a554f5b8",
+      "signature": "c2c735f7d70f813f570a6d85954692bd5d61fd28dea825c1f8f0cd004575a696141d2126ccf3018237dc2957431237290427382642a51fccce57fcb87c68a10b",
+      "public_key": "7f3f335db08333a9a8cf503cfbed6e2cc1077e7040981c5c28cdcd0238be97fa",
+      "version": "1.0"
+    }
+  },
+  "public_key": "116dd61a235510f0a14ceb2374ef0c391d708ec8c7e7232248d58ecbaf587d59"
+}

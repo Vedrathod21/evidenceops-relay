@@ -1,0 +1,23 @@
+{
+  "generated_at": "2026-12-28T17:47:47.478429+00:00",
+  "brand": "Cloud Dynasty \u2014 EvidenceOps Relay",
+  "tagline": "Beyond Boundaries. Beyond Time.",
+  "verification": {
+    "chain_integrity": true,
+    "signatures_valid": true,
+    "content_integrity": true,
+    "tip": "36901e9b904ed5de62ec661672765212db1efc8f8f1f1ef63cc677c0e95a54b6",
+    "count": 3,
+    "details": [],
+    "overall": true
+  },
+  "controls_covered": [
+    "A.5.1",
+    "A.8.2",
+    "A.8.9",
+    "CC6.1",
+    "CC6.2",
+    "CC8.1"
+  ],
+  "evidence_count": 3
+}

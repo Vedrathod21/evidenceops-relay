@@ -1,0 +1,18 @@
+CLOUD DYNASTY
+Information Security Policy
+Version 1.2 — 2026-12-01
+
+1. Purpose
+This policy establishes the information security framework for Cloud Dynasty and its controlled entities.
+
+2. Scope
+All systems, data, personnel and third parties processing Cloud Dynasty information assets.
+
+3. Policy Statements
+- Access to systems shall be granted on least-privilege basis.
+- Multi-factor authentication is mandatory for privileged access.
+- Security events shall be logged and retained according to legal and contractual requirements.
+- Changes to production systems require documented approval and testing.
+
+Approved by: Chief Information Security Officer
+Date: 2026-12-01

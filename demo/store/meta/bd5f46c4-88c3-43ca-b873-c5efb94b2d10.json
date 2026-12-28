@@ -1,0 +1,21 @@
+{
+  "evidence_id": "bd5f46c4-88c3-43ca-b873-c5efb94b2d10",
+  "control_ids": [
+    "CC8.1",
+    "A.8.9"
+  ],
+  "evidence_type": "change_request",
+  "title": "CR-2026-8841 Monitoring Rule",
+  "description": "CR-2026-8841 Monitoring Rule",
+  "content_hash": "f3b06423c22fb46016975cbf4f5147c9723769b1e07a97577cc0b08a1cafca64",
+  "content_size": 195,
+  "source": "demo/sample_evidence/change_ticket.txt",
+  "collector": "FileCollector",
+  "collected_at": "2026-12-28T17:47:45.746514+00:00",
+  "metadata": {},
+  "chain_hash": "36901e9b904ed5de62ec661672765212db1efc8f8f1f1ef63cc677c0e95a54b6",
+  "previous_chain_hash": "a317f807192ee2fe3b5f60b185f869c8c74a9e57dc88feb2ce7aa846a554f5b8",
+  "signature": "c2c735f7d70f813f570a6d85954692bd5d61fd28dea825c1f8f0cd004575a696141d2126ccf3018237dc2957431237290427382642a51fccce57fcb87c68a10b",
+  "public_key": "7f3f335db08333a9a8cf503cfbed6e2cc1077e7040981c5c28cdcd0238be97fa",
+  "version": "1.0"
+}

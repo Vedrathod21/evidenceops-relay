@@ -1,0 +1,21 @@
+{
+  "evidence_id": "8357c19d-7007-48e4-9642-1e739ecea00d",
+  "control_ids": [
+    "CC6.2",
+    "A.8.2"
+  ],
+  "evidence_type": "access_review",
+  "title": "Q4 2026 Access Review",
+  "description": "Q4 2026 Access Review",
+  "content_hash": "6088ad968286028156b8a143c7fee90c82d1d017eaee3a684b99e5ef84060cb7",
+  "content_size": 231,
+  "source": "demo/sample_evidence/access_review.json",
+  "collector": "FileCollector",
+  "collected_at": "2026-12-28T17:47:44.706800+00:00",
+  "metadata": {},
+  "chain_hash": "a317f807192ee2fe3b5f60b185f869c8c74a9e57dc88feb2ce7aa846a554f5b8",
+  "previous_chain_hash": "c23ccfadc32b95f6a66970235aad435b069aedf056150acfe04e6f9e1a7d4a6f",
+  "signature": "91253e4328c8daa4fb063580d618dc57a997aacacea85824198835ab6f5699ffb4c5c66e11de01160f699c8ae1a48cd6e114a8bbbdf884af08f6b9f35b3ef303",
+  "public_key": "94c90c0306bc05418553380f5c806899b097098781e044397f1b37d0df6c9200",
+  "version": "1.0"
+}

@@ -1,0 +1,6 @@
+CHANGE REQUEST CR-2026-8841
+Title: Enable continuous monitoring rule for anomalous API traffic
+Status: Implemented
+Approver: Change Advisory Board
+Implemented: 2026-12-15
+Test evidence attached.

@@ -1,0 +1,10 @@
+{
+  "review_period": "2026-Q4",
+  "reviewed_by": "Identity & Access Team",
+  "total_users": 187,
+  "privileged_accounts": 14,
+  "mfa_coverage": 0.98,
+  "exceptions": 2,
+  "exceptions_remediated": 2,
+  "next_review": "2027-03-31"
+}
