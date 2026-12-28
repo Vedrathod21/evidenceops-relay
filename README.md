@@ -17,6 +17,7 @@
 <p>
   <a href="./API.md">📚 API Reference</a> ·
   <a href="./MASTER_REPORT.md">🧭 Master Report</a> ·
+  <a href="./DEPLOYMENT.md">▲ Vercel Deploy Guide</a> ·
   <a href="./ARCHITECTURE.md">🏗️ Architecture</a> ·
   <a href="https://github.com/Vedrathod21/evidenceops-relay/issues">🐛 Report an Issue</a>
 </p>
@@ -87,6 +88,18 @@ My mission is to explore the possibilities of technology and contribute to the o
 - Explore automation and intelligent systems.
 - Learn through practical implementation.
 - Share knowledge and contribute to open-source projects.
+
+### My Technology Perspective
+
+I am particularly interested in understanding how AI, intelligent agents, automation, and modern software technologies can work together to create useful solutions.
+
+### Open-Source Vision
+
+I believe open-source technology makes innovation accessible to everyone. My vision is to build, improve, and share projects that developers, learners, and technology enthusiasts can explore and benefit from.
+
+### Collaboration
+
+I welcome opportunities to connect with developers, researchers, innovators, and open-source enthusiasts. I am always interested in learning, exchanging ideas, and exploring meaningful collaborations.
 
 ### Personal Philosophy
 
@@ -167,8 +180,9 @@ Only technologies actually present in `package.json` and the source tree are lis
 | Frontend | React `^19.0.0`, Vite `^6.2.0` | Interactive compliance workbench with 10 specialized views. |
 | Styling | Tailwind CSS `^4.1.0` (`@tailwindcss/vite`) | Cloud Dynasty design tokens, `@custom-variant dark` dual-theme support, responsive layouts. |
 | Cryptography | Node.js built-in `node:crypto` | SHA-256 streaming hashing, Ed25519 signing/verification, domain-separated Merkle trees & proofs. |
-| Storage | Local JSON + raw binary files (`EVIDENCE_STORE_DIR`) | Atomic `fsync` + rename persistence; private keys isolated under `.keys/` (`0600`). |
-| Testing | Node.js built-in `node:test` + `node:assert/strict` | Unit, cryptographic, tamper-detection, backup/restore, and security tests. |
+| Storage | Local JSON + raw binary files (`EVIDENCE_STORE_DIR`, or ephemeral `/tmp` on Vercel) | Atomic `fsync` + rename persistence; private keys isolated under `.keys/` (`0600`). |
+| Deployment | Node.js `22.x` server (`server.ts`) & Vercel serverless (`api/index.ts`, `vercel.json`) | Express app extracted into `src/serverApp.ts` for both local and serverless runtimes. |
+| Testing | Node.js built-in `node:test` + `node:assert/strict` | Unit (`tests/core.test.ts`) and live HTTP end-to-end (`tests/e2e.test.ts`) test suites. |
 
 <p align="left">
   <img src="https://skillicons.dev/icons?i=ts,nodejs,express,react,vite,tailwind&theme=dark" alt="Technologies used in this project: TypeScript, Node.js, Express, React, Vite, Tailwind CSS" />
@@ -229,9 +243,14 @@ Open `http://localhost:3000`.
 ### Run Tests & Type Check
 
 ```bash
-npm test
-npm run lint
+npm test          # Unit, crypto, backup/restore & tamper-detection tests
+npm run test:e2e  # Full HTTP end-to-end & Vercel cold-start /tmp suite
+npm run lint      # TypeScript strict check (tsc --noEmit)
 ```
+
+### Deploy to Vercel (Preview / Demo)
+
+The repository includes `vercel.json`, `api/index.ts`, `src/serverApp.ts`, and `.gitignore` (excluding `**/.keys/` and `*.pem`). See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for setup steps and important serverless limits (ephemeral `/tmp` storage, ~4.5 MB request body cap, and optional `EVIDENCEOPS_SIGNING_KEY_PEM`).
 
 ### Standalone CLI (`src/cli.ts`)
 
@@ -297,6 +316,8 @@ flowchart TD
 
 ```text
 evidenceops-relay/
+├── api/
+│   └── index.ts
 ├── demo/
 │   ├── audit_package/
 │   ├── sample_evidence/
@@ -337,16 +358,20 @@ evidenceops-relay/
 │   ├── cli.ts
 │   ├── index.css
 │   ├── main.tsx
+│   ├── serverApp.ts
 │   ├── types.ts
 │   └── utils.ts
 ├── tests/
-│   └── core.test.ts
+│   ├── core.test.ts
+│   └── e2e.test.ts
 ├── .env.example
+├── .gitignore
 ├── index.html
 ├── metadata.json
 ├── package.json
 ├── server.ts
 ├── tsconfig.json
+├── vercel.json
 ├── vite.config.ts
 ├── API.md
 ├── ARCHITECTURE.md
@@ -370,11 +395,12 @@ Only measured outputs from commands actually executed in this repository are rec
 
 | Verification Check | Environment | Metric | Measured Result |
 | --- | --- | --- | --- |
-| `npm test` (`tests/core.test.ts`) | Node.js 22, local workspace | Automated test pass count & runtime | 16 / 16 passed (`604.14 ms`) |
+| `npm test` (`tests/core.test.ts`) | Node.js 22, local workspace | Automated unit test pass count & runtime | 16 / 16 passed (`870.79 ms`) |
+| `npm run test:e2e` (`tests/e2e.test.ts`) | Node.js 22, ephemeral HTTP server | Full API, crypto, backup, security & `VERCEL=1` `/tmp` copy suite | 2 / 2 suites passed (`1176.51 ms`) |
 | `demo/store` full verification | Node.js 22 CLI (`verify`) | Chain, binding, signatures, content, Merkle root | `overall: true`, `count: 3`, Merkle `e94dc98c…926af` |
 | Backup & safe restore round-trip | Node.js 22 CLI (`backup` → `restore-backup` → `verify`) | Files restored & private key check | 12 files (`18,565` bytes), `no_private_keys: true`, root matched |
 | Single-item Merkle proof | Live API (`GET /api/v1/verify/:id/proof` → `POST /api/v1/verify/proof`) | Proof validation result | `valid: true`, root matched |
-| `npm run lint` (`tsc --noEmit`) | TypeScript `^5.7.3` | Static type check | Exit code `0` (no errors) |
+| `npm run lint` (`tsc --noEmit`) | TypeScript `^5.7.3` | Static type check (`src`, `api`, `server.ts`, `tests`, `vite.config.ts`) | Exit code `0` (no errors) |
 
 > Reproducibility: Run `npm test`, `npm run lint`, and the CLI commands in [How to Use](#-how-to-use). No synthetic throughput or load-testing benchmarks are claimed.
 
@@ -397,6 +423,7 @@ Only measured outputs from commands actually executed in this repository are rec
 - [x] Compliance alerts engine, risk register, audit engagements/findings, and HTML-escaped printable executive report
 - [x] Streaming 64 KiB `sha256File()`, public-safe backup bundles, safe non-destructive restore, and O(log n) Merkle inclusion proofs
 - [x] In-app Merkle proof export/verification and Cloud Dynasty dual-theme branding (`Celestial Sovereignty` / `Light Realm`)
+- [x] Vercel serverless deployment packaging (`api/index.ts`, `src/serverApp.ts`, `vercel.json`, `.gitignore`) and HTTP end-to-end test suite (`tests/e2e.test.ts`)
 - [ ] User authentication, SSO, and RBAC (admin, compliance manager, contributor, read-only auditor)
 - [ ] PostgreSQL metadata store with versioned migrations and immutable object storage (S3 Object Lock / GCS WORM)
 - [ ] External RFC 3161 trusted timestamping authority integration
@@ -436,8 +463,8 @@ Contributions, suggestions, documentation improvements, and bug reports are welc
 1. Read [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 2. Check existing issues before starting work.
 3. Fork the repository and create a focused branch.
-4. Add or update tests in `tests/core.test.ts`.
-5. Run `npm test`, `npm run lint`, and `npm run build`.
+4. Add or update tests in `tests/core.test.ts` and `tests/e2e.test.ts`.
+5. Run `npm test`, `npm run test:e2e`, `npm run lint`, and `npm run build`.
 6. Open a pull request with a clear explanation.
 
 ---
