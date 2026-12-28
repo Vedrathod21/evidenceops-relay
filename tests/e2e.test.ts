@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import { createApiApp, resolveWritableStoreDir } from '../src/serverApp.ts';
 
@@ -454,3 +455,89 @@ test('End-to-end HTTP suite verifies all critical API, crypto, backup, and secur
     fs.rmSync(tempStoreDir, { recursive: true, force: true });
   }
 });
+
+test('Bundled Vercel api/index.mjs boots from empty cwd and serves all 12 workspace startup endpoints', async () => {
+  const bundlePath = path.resolve(process.cwd(), 'api', 'index.mjs');
+  assert.equal(fs.existsSync(bundlePath), true, 'Expected compiled api/index.mjs bundle to exist');
+
+  const prevCwd = process.cwd();
+  const prevVercel = process.env.VERCEL;
+  const prevStore = process.env.EVIDENCE_STORE_DIR;
+  const emptyCwd = fs.mkdtempSync(path.join(os.tmpdir(), 'eo-empty-cwd-'));
+  const tmpStore = path.resolve('/tmp', 'evidenceops-store');
+  const hadTmpStore = fs.existsSync(tmpStore);
+  let tmpBackup: string | null = null;
+  let server: Server | null = null;
+
+  try {
+    if (hadTmpStore) {
+      tmpBackup = fs.mkdtempSync(path.join(os.tmpdir(), 'eo-tmp-backup2-'));
+      fs.cpSync(tmpStore, tmpBackup, { recursive: true });
+      fs.rmSync(tmpStore, { recursive: true, force: true });
+    }
+
+    delete process.env.EVIDENCE_STORE_DIR;
+    process.env.VERCEL = '1';
+    process.chdir(emptyCwd);
+
+    const mod = (await import(`${pathToFileURL(bundlePath).href}?t=${Date.now()}`)) as {
+      default: (req: unknown, res: unknown) => void;
+    };
+    server = await new Promise<Server>((resolve) => {
+      const srv = createServer((req, res) => mod.default(req, res));
+      srv.listen(0, '127.0.0.1', () => resolve(srv));
+    });
+    const addr = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    const startupPaths = [
+      '/api/overview',
+      '/api/matrix',
+      '/api/requests',
+      '/api/evidence',
+      '/api/chain',
+      '/api/risks',
+      '/api/audits',
+      '/api/keys',
+      '/api/activity',
+      '/api/v1/collectors',
+      '/api/v1/collectors/runs',
+      '/api/v1/alerts',
+    ];
+    const responses = await Promise.all(startupPaths.map((p) => fetch(`${baseUrl}${p}`)));
+    for (let i = 0; i < responses.length; i += 1) {
+      assert.equal(responses[i].status, 200, `Expected 200 from ${startupPaths[i]}`);
+    }
+
+    const overview = (await responses[0].json()) as { verification: { overall: boolean } };
+    assert.equal(overview.verification.overall, true);
+
+    // Verify rewrite normalization when Vercel passes original URL header
+    const rewriteRes = await fetch(`${baseUrl}/api/index`, {
+      headers: { 'x-vercel-original-url': '/api/v1/health' },
+    });
+    assert.equal(rewriteRes.status, 200);
+    const rewriteHealth = (await rewriteRes.json()) as { status: string; runtime: string };
+    assert.equal(rewriteHealth.status, 'ok');
+    assert.equal(rewriteHealth.runtime, 'vercel-serverless');
+  } finally {
+    process.chdir(prevCwd);
+    if (prevVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = prevVercel;
+    if (prevStore === undefined) delete process.env.EVIDENCE_STORE_DIR;
+    else process.env.EVIDENCE_STORE_DIR = prevStore;
+
+    if (server) {
+      await new Promise<void>((resolve, reject) => {
+        server!.close((err) => (err ? reject(err) : resolve()));
+      });
+    }
+    fs.rmSync(emptyCwd, { recursive: true, force: true });
+    fs.rmSync(tmpStore, { recursive: true, force: true });
+    if (tmpBackup) {
+      fs.cpSync(tmpBackup, tmpStore, { recursive: true });
+      fs.rmSync(tmpBackup, { recursive: true, force: true });
+    }
+  }
+});
+

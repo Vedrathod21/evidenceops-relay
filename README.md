@@ -181,7 +181,7 @@ Only technologies actually present in `package.json` and the source tree are lis
 | Styling | Tailwind CSS `^4.1.0` (`@tailwindcss/vite`) | Cloud Dynasty design tokens, `@custom-variant dark` dual-theme support, responsive layouts. |
 | Cryptography | Node.js built-in `node:crypto` | SHA-256 streaming hashing, Ed25519 signing/verification, domain-separated Merkle trees & proofs. |
 | Storage | Local JSON + raw binary files (`EVIDENCE_STORE_DIR`, or ephemeral `/tmp` on Vercel) | Atomic `fsync` + rename persistence; private keys isolated under `.keys/` (`0600`). |
-| Deployment | Node.js `22.x` server (`server.ts`) & Vercel serverless (`api/index.ts`, `vercel.json`) | Express app extracted into `src/serverApp.ts` for both local and serverless runtimes. |
+| Deployment | Node.js `22.x` server (`server.ts`) & Vercel serverless (`api/index.mjs`, `vercel.json`) | Express app extracted into `src/serverApp.ts` for both local and serverless runtimes. |
 | Testing | Node.js built-in `node:test` + `node:assert/strict` | Unit (`tests/core.test.ts`) and live HTTP end-to-end (`tests/e2e.test.ts`) test suites. |
 
 <p align="left">
@@ -250,7 +250,7 @@ npm run lint      # TypeScript strict check (tsc --noEmit)
 
 ### Deploy to Vercel (Preview / Demo)
 
-The repository includes `vercel.json`, `api/index.ts`, `src/serverApp.ts`, and `.gitignore` (excluding `**/.keys/` and `*.pem`). See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for setup steps and important serverless limits (ephemeral `/tmp` storage, ~4.5 MB request body cap, and optional `EVIDENCEOPS_SIGNING_KEY_PEM`).
+The repository includes `vercel.json`, `api/index.mjs`, `src/serverApp.ts`, and `.gitignore` (excluding `**/.keys/` and `*.pem`). See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for setup steps and important serverless limits (ephemeral `/tmp` storage, ~4.5 MB request body cap, and optional `EVIDENCEOPS_SIGNING_KEY_PEM`).
 
 ### Standalone CLI (`src/cli.ts`)
 
@@ -317,7 +317,7 @@ flowchart TD
 ```text
 evidenceops-relay/
 ├── api/
-│   └── index.ts
+│   └── index.mjs
 ├── demo/
 │   ├── audit_package/
 │   ├── sample_evidence/

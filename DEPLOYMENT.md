@@ -28,7 +28,7 @@ The current flat JSON + binary file store maximizes offline portability and zero
 
 ## Vercel Deployment (Serverless Preview / Demo)
 
-The repository includes `vercel.json`, `api/index.ts`, `src/serverApp.ts`, and `.gitignore` configured for Node.js `22.x` on Vercel:
+The repository includes `vercel.json`, `api/index.mjs`, `src/serverApp.ts`, and `.gitignore` configured for Node.js `22.x` on Vercel:
 
 1. Push the repository to GitHub (confirm `demo/store/.keys/` and `*.pem` are excluded by `.gitignore`).
 2. Import the repository in Vercel and keep defaults from `vercel.json`:

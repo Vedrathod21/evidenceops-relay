@@ -40,14 +40,58 @@ const MUTATION_LIMIT = 120;
 
 export interface CreateApiAppOptions {
   storeDir?: string;
+  embeddedSeed?: Record<string, string>;
+}
+
+function isServerlessRuntime(): boolean {
+  return (
+    process.env.VERCEL === '1' ||
+    process.env.VERCEL === 'true' ||
+    Boolean(process.env.VERCEL_ENV) ||
+    Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME)
+  );
+}
+
+function isDirWritable(dir: string): boolean {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isSafeSeedRelPath(relPath: string): boolean {
+  if (!relPath || relPath.startsWith('/') || relPath.includes('\\') || relPath.includes('..') || relPath.includes('\0')) {
+    return false;
+  }
+  const segments = relPath.split('/');
+  if (segments.includes('.keys')) return false;
+  if (relPath.toLowerCase().endsWith('.pem')) return false;
+  return true;
+}
+
+function materializeEmbeddedSeed(tmpDir: string, embeddedSeed: Record<string, string>): void {
+  const resolvedRoot = path.resolve(tmpDir);
+  for (const [relPath, b64] of Object.entries(embeddedSeed)) {
+    if (!isSafeSeedRelPath(relPath)) continue;
+    const dest = path.resolve(resolvedRoot, relPath);
+    if (!dest.startsWith(resolvedRoot + path.sep)) continue;
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, Buffer.from(b64, 'base64'));
+  }
 }
 
 /**
  * Resolves a writable evidence store directory.
- * On Vercel serverless runtimes where /var/task is read-only, copies the bundled
- * demo/store seed into /tmp/evidenceops-store WITHOUT private keys (.keys / *.pem).
+ * On Vercel / read-only serverless runtimes, copies demo/store (or embeddedSeed
+ * fallback if the file tracer omits demo/store) into /tmp/evidenceops-store
+ * WITHOUT private keys (.keys / *.pem).
  */
-export function resolveWritableStoreDir(explicitDir?: string): string {
+export function resolveWritableStoreDir(
+  explicitDir?: string,
+  embeddedSeed?: Record<string, string>,
+): string {
   if (explicitDir && explicitDir.trim()) {
     return path.resolve(explicitDir);
   }
@@ -57,8 +101,10 @@ export function resolveWritableStoreDir(explicitDir?: string): string {
   }
 
   const seedDir = path.resolve(process.cwd(), 'demo', 'store');
-  const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
-  if (isVercel) {
+  const needsTmpStore =
+    isServerlessRuntime() || (fs.existsSync(seedDir) && !isDirWritable(seedDir));
+
+  if (needsTmpStore) {
     const tmpDir = path.resolve('/tmp', 'evidenceops-store');
     const tmpChain = path.join(tmpDir, 'chain.json');
     if (!fs.existsSync(tmpChain)) {
@@ -76,6 +122,8 @@ export function resolveWritableStoreDir(explicitDir?: string): string {
             return true;
           },
         });
+      } else if (embeddedSeed && Object.keys(embeddedSeed).length > 0) {
+        materializeEmbeddedSeed(tmpDir, embeddedSeed);
       }
     }
     return tmpDir;
@@ -123,7 +171,7 @@ function nextVersionString(currentVersion: string): string {
 }
 
 export function createApiApp(options: CreateApiAppOptions = {}): Express {
-  const storeDir = resolveWritableStoreDir(options.storeDir);
+  const storeDir = resolveWritableStoreDir(options.storeDir, options.embeddedSeed);
 
   const store = new EvidenceStore(storeDir);
   const registry = new ControlRegistry();
@@ -1262,6 +1310,15 @@ export function createApiApp(options: CreateApiAppOptions = {}): Express {
   // JSON 404 catch-all for unknown API routes (never leaks SPA HTML)
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API route not found' });
+  });
+
+  // JSON error handler so unhandled API errors never return opaque HTML
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    console.error('[EvidenceOps API Error]', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error', detail: message });
+    }
   });
 
   return app;

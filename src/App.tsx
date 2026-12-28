@@ -158,8 +158,27 @@ export default function App() {
         fetch('/api/v1/collectors/runs'),
         fetch('/api/v1/alerts'),
       ]);
-      if (!ovRes.ok || !matRes.ok || !reqRes.ok || !evRes.ok || !chainRes.ok) {
-        throw new Error('Unable to load EvidenceOps workspace data.');
+      const readError = async (res: Response, path: string): Promise<string> => {
+        try {
+          const data = (await res.json()) as { error?: string; detail?: string };
+          const msg = [data.error, data.detail].filter(Boolean).join(': ');
+          return `${path} (${res.status}${msg ? ` — ${msg}` : ''})`;
+        } catch {
+          return `${path} (${res.status})`;
+        }
+      };
+
+      const requiredChecks: Array<[Response, string]> = [
+        [ovRes, '/api/overview'],
+        [matRes, '/api/matrix'],
+        [reqRes, '/api/requests'],
+        [evRes, '/api/evidence'],
+        [chainRes, '/api/chain'],
+      ];
+      const failedRequired = requiredChecks.find(([res]) => !res.ok);
+      if (failedRequired) {
+        const detail = await readError(failedRequired[0], failedRequired[1]);
+        throw new Error(`Unable to load EvidenceOps workspace data: ${detail}.`);
       }
 
       const ovData = (await ovRes.json()) as OverviewData;
@@ -171,16 +190,24 @@ export default function App() {
         chain: HashChainEntry[];
         verification: VerificationResult;
       };
-      const riskData = (await riskRes.json()) as { risks: RiskItem[] };
-      const audData = (await audRes.json()) as { audits: AuditEngagement[] };
-      const keyData = (await keyRes.json()) as {
-        active_key_id: string | null;
-        keys: PublicKeyRecord[];
-      };
-      const actData = (await actRes.json()) as {
-        integrity: { valid: boolean; count: number; broken_at_index: number | null };
-        events: ActivityEvent[];
-      };
+      const riskData = riskRes.ok
+        ? ((await riskRes.json()) as { risks: RiskItem[] })
+        : { risks: [] };
+      const audData = audRes.ok
+        ? ((await audRes.json()) as { audits: AuditEngagement[] })
+        : { audits: [] };
+      const keyData = keyRes.ok
+        ? ((await keyRes.json()) as {
+            active_key_id: string | null;
+            keys: PublicKeyRecord[];
+          })
+        : { active_key_id: null, keys: [] };
+      const actData = actRes.ok
+        ? ((await actRes.json()) as {
+            integrity: { valid: boolean; count: number; broken_at_index: number | null };
+            events: ActivityEvent[];
+          })
+        : { integrity: { valid: true, count: 0, broken_at_index: null }, events: [] };
       const colData = colRes.ok
         ? ((await colRes.json()) as { collectors: CollectorPluginMeta[] })
         : { collectors: [] };

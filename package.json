@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-api.mjs",
+    "build:api": "node scripts/build-api.mjs",
     "start": "node server.ts",
     "cli": "node src/cli.ts",
     "lint": "tsc --noEmit",
