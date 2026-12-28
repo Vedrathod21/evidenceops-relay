@@ -1,1 +1,155 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Cloud Dynasty Permanent Design Tokens */
+:root {
+  /* Core */
+  --cd-black: #030509;
+  --cd-midnight: #080f1d;
+  --cd-surface: #101827;
+
+  /* Typography */
+  --cd-ivory: #f4f3ef;
+  --cd-muted: #929cab;
+  --cd-silver: #d9e0e8;
+
+  /* Accents */
+  --cd-platinum: #aab7c8;
+  --cd-gold: #c8a96b;
+  --cd-blue: #315d91;
+  --cd-violet: #6550a0;
+
+  /* Borders */
+  --cd-border: #252f3d;
+
+  /* Fonts (2+1 font discipline: Cormorant Garamond + Manrope + IBM Plex Mono) */
+  --cd-heading: "Cormorant Garamond", Georgia, serif;
+  --cd-body: "Manrope", system-ui, sans-serif;
+  --cd-label: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Layout */
+  --cd-radius: 14px;
+  --cd-transition: 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  --cd-shadow: 0 20px 60px rgba(0, 0, 0, 0.34);
+}
+
+/* Harmonize Tailwind utility palette with Cloud Dynasty Celestial Sovereignty & Light Realm */
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-slate-950: #030509;
+  --color-slate-900: #080f1d;
+  --color-slate-800: #252f3d;
+  --color-slate-700: #334054;
+  --color-slate-600: #4a5668;
+  --color-slate-500: #5a6577;
+  --color-slate-400: #929cab;
+  --color-slate-300: #aab7c8;
+  --color-slate-200: #d9e0e8;
+  --color-slate-100: #eae8e1;
+  --color-slate-50: #f4f3ef;
+
+  --color-sky-600: #315d91;
+  --color-sky-500: #3e70a8;
+  --color-sky-400: #c8a96b;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--cd-body);
+    background-color: var(--cd-ivory);
+    color: var(--cd-midnight);
+  }
+
+  html.dark body {
+    background-color: var(--cd-black);
+    color: var(--cd-ivory);
+    letter-spacing: 0.005em;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--cd-heading);
+    text-wrap: balance;
+  }
+}
+
+.cd-canvas {
+  background-image:
+    radial-gradient(ellipse 80% 45% at 70% -10%, rgba(49, 93, 145, 0.09), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 15% 100%, rgba(200, 169, 107, 0.08), transparent 70%);
+}
+
+html.dark .cd-canvas {
+  background-image:
+    radial-gradient(ellipse 75% 45% at 72% -8%, rgba(49, 93, 145, 0.22), transparent 62%),
+    radial-gradient(ellipse 50% 38% at 12% 95%, rgba(101, 80, 160, 0.14), transparent 65%),
+    radial-gradient(ellipse 40% 30% at 90% 85%, rgba(200, 169, 107, 0.08), transparent 60%);
+}
+
+.cd-btn-primary {
+  background: linear-gradient(135deg, #1b3656 0%, #315d91 100%);
+  border: 1px solid rgba(200, 169, 107, 0.45);
+  color: #f4f3ef;
+  transition: transform var(--cd-transition), border-color var(--cd-transition), opacity var(--cd-transition);
+}
+
+.cd-btn-primary:hover:not(:disabled) {
+  border-color: rgba(200, 169, 107, 0.85);
+}
+
+.cd-btn-outline {
+  border: 1px solid rgba(170, 183, 200, 0.45);
+  transition: background-color var(--cd-transition), border-color var(--cd-transition), color var(--cd-transition);
+}
+
+.cd-btn-outline:hover:not(:disabled) {
+  border-color: rgba(200, 169, 107, 0.65);
+}
+
+@keyframes cdFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cd-view-enter {
+  animation: cdFadeIn 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .cd-view-enter {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body,
+  html.dark body {
+    background: #ffffff !important;
+    color: #080f1d !important;
+    background-image: none !important;
+  }
+}

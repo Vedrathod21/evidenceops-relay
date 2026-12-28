@@ -1,0 +1,14 @@
+[
+  {
+    "event_id": "evt-81cd19bb",
+    "index": 0,
+    "timestamp": "2026-12-28T18:54:37.438Z",
+    "category": "export",
+    "action": "backup.exported",
+    "actor": "workspace-admin",
+    "summary": "Exported public-safe full store backup (11 files, private keys excluded)",
+    "resource_id": null,
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "event_hash": "dc35a852f611b9ca684708d0b7ae257c9a6b5b4f82a4a751a52c893bdb596d17"
+  }
+]

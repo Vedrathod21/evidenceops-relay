@@ -1,5 +1,7 @@
 /**
  * Core evidence objects, chain and store.
+ * P0 hardened: atomic writes, chain-to-object consistency verification,
+ * Merkle root commitment, duplicate detection, and persistent Ed25519 key registry.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -14,8 +16,10 @@ import {
   sha256Bytes,
   sha256File,
   utcNowIso,
+  writeFileAtomic,
   type HashChainEntry,
 } from './crypto.ts';
+import { KeyManager } from './keys.ts';
 
 export interface EvidenceObjectData {
   evidence_id: string;
@@ -44,11 +48,15 @@ export interface SerializedChain {
 
 export interface VerificationResult {
   chain_integrity: boolean;
+  chain_object_consistency: boolean;
   signatures_valid: boolean;
   content_integrity: boolean;
+  no_revoked_keys: boolean;
+  merkle_root: string | null;
   tip: string | null;
   count: number;
   details: string[];
+  warnings: string[];
   overall: boolean;
 }
 
@@ -59,6 +67,13 @@ export interface AuditReport {
   verification: VerificationResult;
   controls_covered: string[];
   evidence_count: number;
+  merkle_root: string | null;
+  public_keys: Array<{
+    key_id: string;
+    public_key: string;
+    label: string;
+    status: string;
+  }>;
 }
 
 export interface AuditPackage {
@@ -168,6 +183,10 @@ export class EvidenceChain {
     this.objects = new Map();
   }
 
+  setSigner(signer: Signer): void {
+    this.signer = signer;
+  }
+
   add(obj: EvidenceObject): EvidenceObject {
     const payloadHash = obj.computePayloadHash();
     const prev = this.hashChain.tip();
@@ -188,17 +207,39 @@ export class EvidenceChain {
     if (!this.hashChain.verify()) {
       return false;
     }
+    const entriesByHash = new Map<string, HashChainEntry>();
+    for (const entry of this.hashChain.entries) {
+      entriesByHash.set(entry.chain_hash, entry);
+    }
+    const seenChainHashes = new Set<string>();
     for (const obj of this.objects.values()) {
-      const toSign = Buffer.from(`${obj.chain_hash}|${obj.computePayloadHash()}`, 'utf-8');
+      if (!obj.chain_hash || seenChainHashes.has(obj.chain_hash)) {
+        return false;
+      }
+      seenChainHashes.add(obj.chain_hash);
+      const entry = entriesByHash.get(obj.chain_hash);
+      const payloadHash = obj.computePayloadHash();
+      if (!entry || entry.payload_hash !== payloadHash) {
+        return false;
+      }
+      const expectedPrev = entry.prev_hash === '0'.repeat(64) ? null : entry.prev_hash;
+      if ((obj.previous_chain_hash ?? null) !== expectedPrev) {
+        return false;
+      }
+      const toSign = Buffer.from(`${obj.chain_hash}|${payloadHash}`, 'utf-8');
       if (!this.signer.verify(toSign, obj.signature ?? '', obj.public_key)) {
         return false;
       }
     }
-    return true;
+    return this.objects.size === this.hashChain.entries.length;
   }
 
   tip(): string | null {
     return this.hashChain.tip();
+  }
+
+  merkleRoot(): string | null {
+    return this.hashChain.merkleRoot();
   }
 
   toDict(): SerializedChain {
@@ -232,11 +273,11 @@ export interface IngestOptions {
   source?: string;
   collector?: string;
   metadata?: Record<string, unknown>;
+  version?: string;
 }
 
 /**
- * Persistent store for evidence objects + chain.
- * Uses simple JSON + content files for portability and auditability.
+ * Persistent store for evidence objects + chain with atomic disk writes and persistent key management.
  */
 export class EvidenceStore {
   root: string;
@@ -244,6 +285,7 @@ export class EvidenceStore {
   metaDir: string;
   chainFile: string;
   registry: ControlRegistry;
+  keyManager: KeyManager;
   signer: Signer;
   chain: EvidenceChain;
 
@@ -255,21 +297,30 @@ export class EvidenceStore {
     fs.mkdirSync(this.contentDir, { recursive: true });
     fs.mkdirSync(this.metaDir, { recursive: true });
     this.registry = new ControlRegistry();
-    this.signer = signer ?? new Signer();
-    this.chain = new EvidenceChain(this.signer);
-    this.load();
+
+    const loadedChainData = this.readChainData();
+    const existingPublicKeys: string[] = [];
+    if (loadedChainData) {
+      for (const obj of Object.values(loadedChainData.objects ?? {})) {
+        if (obj.public_key) existingPublicKeys.push(obj.public_key);
+      }
+    }
+
+    this.keyManager = new KeyManager(this.root, existingPublicKeys);
+    this.signer = signer ?? this.keyManager.getActiveSigner();
+    this.chain = loadedChainData
+      ? EvidenceChain.fromDict(loadedChainData, this.signer)
+      : new EvidenceChain(this.signer);
   }
 
-  private load(): void {
-    if (fs.existsSync(this.chainFile)) {
-      const raw = fs.readFileSync(this.chainFile, 'utf-8');
-      const data = JSON.parse(raw) as SerializedChain;
-      this.chain = EvidenceChain.fromDict(data, this.signer);
-    }
+  private readChainData(): SerializedChain | null {
+    if (!fs.existsSync(this.chainFile)) return null;
+    const raw = fs.readFileSync(this.chainFile, 'utf-8');
+    return JSON.parse(raw) as SerializedChain;
   }
 
   private save(): void {
-    fs.writeFileSync(this.chainFile, JSON.stringify(this.chain.toDict(), null, 2), 'utf-8');
+    writeFileAtomic(this.chainFile, JSON.stringify(this.chain.toDict(), null, 2));
   }
 
   private safeContentPath(evidenceId: string): string | null {
@@ -283,6 +334,15 @@ export class EvidenceStore {
     return resolved;
   }
 
+  syncSignerFromKeyManager(): void {
+    this.signer = this.keyManager.getActiveSigner();
+    this.chain.setSigner(this.signer);
+  }
+
+  findByContentHash(contentHash: string): EvidenceObject[] {
+    return this.listEvidence().filter((obj) => obj.content_hash === contentHash);
+  }
+
   ingestBytes(data: Buffer, options: IngestOptions): EvidenceObject {
     const contentHash = sha256Bytes(data);
     const size = data.length;
@@ -292,7 +352,7 @@ export class EvidenceStore {
     if (!dest) {
       throw new Error('Generated invalid evidence ID');
     }
-    fs.writeFileSync(dest, data);
+    writeFileAtomic(dest, data);
 
     const obj = new EvidenceObject({
       evidence_id: evidenceId,
@@ -306,11 +366,12 @@ export class EvidenceStore {
       collector: options.collector ?? 'FileCollector',
       collected_at: utcNowIso(),
       metadata: options.metadata ?? {},
+      version: options.version ?? '1.0',
     });
 
     const chained = this.chain.add(obj);
     const metaPath = path.join(this.metaDir, `${evidenceId}.json`);
-    fs.writeFileSync(metaPath, JSON.stringify(chained.toDict(), null, 2), 'utf-8');
+    writeFileAtomic(metaPath, JSON.stringify(chained.toDict(), null, 2));
     this.save();
     return chained;
   }
@@ -349,9 +410,28 @@ export class EvidenceStore {
 
   verifyAll(): VerificationResult {
     const chainOk = this.chain.hashChain.verify();
+    let consistencyOk = true;
     let signaturesOk = true;
     let contentOk = true;
+    let noRevokedKeys = true;
     const details: string[] = [];
+    const warnings: string[] = [];
+
+    if (!chainOk) {
+      details.push('hash chain link integrity check failed');
+    }
+
+    const revokedKeys = this.keyManager.getRevokedPublicKeys();
+    const entriesByHash = new Map<string, HashChainEntry>();
+    for (const entry of this.chain.hashChain.entries) {
+      if (entriesByHash.has(entry.chain_hash)) {
+        consistencyOk = false;
+        details.push(`duplicate chain hash entry: ${entry.chain_hash.slice(0, 12)}`);
+      }
+      entriesByHash.set(entry.chain_hash, entry);
+    }
+
+    const boundChainHashes = new Set<string>();
 
     for (const [eid, obj] of this.chain.objects.entries()) {
       const contentPath = this.safeContentPath(eid);
@@ -366,21 +446,64 @@ export class EvidenceStore {
         details.push(`missing content: ${eid}`);
       }
 
-      const toSign = Buffer.from(`${obj.chain_hash}|${obj.computePayloadHash()}`, 'utf-8');
+      const payloadHash = obj.computePayloadHash();
+      if (!obj.chain_hash) {
+        consistencyOk = false;
+        details.push(`missing chain_hash binding: ${eid}`);
+      } else if (boundChainHashes.has(obj.chain_hash)) {
+        consistencyOk = false;
+        details.push(`duplicate chain_hash binding: ${eid}`);
+      } else {
+        boundChainHashes.add(obj.chain_hash);
+        const entry = entriesByHash.get(obj.chain_hash);
+        if (!entry) {
+          consistencyOk = false;
+          details.push(`orphan evidence object not in hash chain: ${eid}`);
+        } else {
+          if (entry.payload_hash !== payloadHash) {
+            consistencyOk = false;
+            details.push(`payload hash mismatch against chain entry: ${eid}`);
+          }
+          const expectedPrev = entry.prev_hash === '0'.repeat(64) ? null : entry.prev_hash;
+          if ((obj.previous_chain_hash ?? null) !== expectedPrev) {
+            consistencyOk = false;
+            details.push(`previous_chain_hash mismatch: ${eid}`);
+          }
+        }
+      }
+
+      const toSign = Buffer.from(`${obj.chain_hash}|${payloadHash}`, 'utf-8');
       if (!this.signer.verify(toSign, obj.signature ?? '', obj.public_key)) {
         signaturesOk = false;
         details.push(`signature fail: ${eid}`);
+      }
+
+      if (obj.public_key && revokedKeys.has(obj.public_key)) {
+        noRevokedKeys = false;
+        warnings.push(`signed by revoked key: ${eid}`);
+      }
+    }
+
+    // Check for chain entries without a matching evidence object
+    for (const entry of this.chain.hashChain.entries) {
+      if (!boundChainHashes.has(entry.chain_hash)) {
+        consistencyOk = false;
+        details.push(`dangling chain entry without object: #${entry.index}`);
       }
     }
 
     return {
       chain_integrity: chainOk,
+      chain_object_consistency: consistencyOk,
       signatures_valid: signaturesOk,
       content_integrity: contentOk,
+      no_revoked_keys: noRevokedKeys,
+      merkle_root: this.chain.merkleRoot(),
       tip: this.chain.tip(),
       count: this.chain.objects.size,
       details,
-      overall: chainOk && signaturesOk && contentOk,
+      warnings,
+      overall: chainOk && consistencyOk && signaturesOk && contentOk,
     };
   }
 
@@ -391,15 +514,23 @@ export class EvidenceStore {
         controlsCovered.add(cid);
       }
     }
+    const verification = this.verifyAll();
     return {
       chain: this.chain.toDict(),
       audit_report: {
         generated_at: utcNowIso(),
         brand: 'Cloud Dynasty — EvidenceOps Relay',
         tagline: 'Beyond Boundaries. Beyond Time.',
-        verification: this.verifyAll(),
+        verification,
         controls_covered: Array.from(controlsCovered).sort(),
         evidence_count: this.chain.objects.size,
+        merkle_root: verification.merkle_root,
+        public_keys: this.keyManager.listPublicKeys().map((k) => ({
+          key_id: k.key_id,
+          public_key: k.public_key,
+          label: k.label,
+          status: k.status,
+        })),
       },
     };
   }
@@ -408,22 +539,22 @@ export class EvidenceStore {
     const resolved = path.resolve(outPath);
     fs.mkdirSync(resolved, { recursive: true });
     const pkg = this.buildAuditPackage();
-    fs.writeFileSync(path.join(resolved, 'chain.json'), JSON.stringify(pkg.chain, null, 2), 'utf-8');
-    fs.writeFileSync(
+    writeFileAtomic(path.join(resolved, 'chain.json'), JSON.stringify(pkg.chain, null, 2));
+    writeFileAtomic(
       path.join(resolved, 'audit_report.json'),
       JSON.stringify(pkg.audit_report, null, 2),
-      'utf-8',
     );
     return resolved;
   }
 
-  /** Reset the store with a fresh Ed25519 keypair and empty chain (maps to `evidenceops init`). */
+  /** Reset the store with a rotated Ed25519 key and empty chain (maps to `evidenceops init`). */
   reset(): void {
     fs.rmSync(this.contentDir, { recursive: true, force: true });
     fs.rmSync(this.metaDir, { recursive: true, force: true });
     fs.mkdirSync(this.contentDir, { recursive: true });
     fs.mkdirSync(this.metaDir, { recursive: true });
-    this.signer = new Signer();
+    this.keyManager.rotate('Initial Store Key');
+    this.signer = this.keyManager.getActiveSigner();
     this.chain = new EvidenceChain(this.signer);
     this.save();
   }

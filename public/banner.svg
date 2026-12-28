@@ -1,0 +1,53 @@
+<svg width="1200" height="320" viewBox="0 0 1200 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EvidenceOps Relay — Cloud Dynasty Banner">
+  <defs>
+    <linearGradient id="cdBg" x1="0" y1="0" x2="1200" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#030509" />
+      <stop offset="55%" stop-color="#080F1D" />
+      <stop offset="100%" stop-color="#030509" />
+    </linearGradient>
+    <radialGradient id="cdBlue" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(880 40) rotate(90) scale(260 480)">
+      <stop offset="0%" stop-color="#315D91" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#030509" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="cdViolet" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(260 300) rotate(90) scale(220 380)">
+      <stop offset="0%" stop-color="#6550A0" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#030509" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="cdGoldLine" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C8A96B" stop-opacity="0" />
+      <stop offset="50%" stop-color="#C8A96B" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#C8A96B" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="320" rx="14" fill="url(#cdBg)" />
+  <rect width="1200" height="320" rx="14" fill="url(#cdBlue)" />
+  <rect width="1200" height="320" rx="14" fill="url(#cdViolet)" />
+  <rect x="0.75" y="0.75" width="1198.5" height="318.5" rx="13.25" stroke="#252F3D" stroke-width="1.5" />
+
+  <!-- Subtle architectural horizon grid -->
+  <line x1="120" y1="262" x2="1080" y2="262" stroke="url(#cdGoldLine)" stroke-width="1" />
+  <line x1="360" y1="58" x2="840" y2="58" stroke="#AAB7C8" stroke-opacity="0.16" stroke-width="1" />
+
+  <!-- Cloud Dynasty geometric emblem -->
+  <g transform="translate(566, 68)">
+    <circle cx="34" cy="34" r="30" stroke="#D9E0E8" stroke-width="1.2" stroke-opacity="0.45" />
+    <path d="M12 40C19.5 31 26.5 27.5 34 27.5C41.5 27.5 48.5 31 56 40" stroke="#D9E0E8" stroke-width="1.35" stroke-linecap="round" stroke-opacity="0.85" />
+    <path d="M34 10L53 34L34 58L15 34L34 10Z" stroke="#F4F3EF" stroke-width="1.35" stroke-linejoin="round" />
+    <path d="M34 21L44 34L34 47L24 34L34 21Z" stroke="#C8A96B" stroke-width="1.4" stroke-linejoin="round" />
+    <circle cx="34" cy="34" r="2.6" fill="#C8A96B" />
+  </g>
+
+  <text x="600" y="164" text-anchor="middle" fill="#C8A96B" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="12" letter-spacing="4">
+    CLOUD DYNASTY · SOVEREIGN COMPLIANCE VAULT
+  </text>
+  <text x="600" y="216" text-anchor="middle" fill="#F4F3EF" font-family="Cormorant Garamond, Georgia, serif" font-size="52" font-weight="600" letter-spacing="2">
+    EvidenceOps Relay
+  </text>
+  <text x="600" y="246" text-anchor="middle" fill="#AAB7C8" font-family="Manrope, system-ui, sans-serif" font-size="15" letter-spacing="0.4">
+    Immutable, auditor-grade evidence trails for SOC 2 &amp; ISO/IEC 27001 — Beyond Boundaries. Beyond Time.
+  </text>
+  <text x="600" y="286" text-anchor="middle" fill="#929CAB" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="11" letter-spacing="2.2">
+    SHA-256 · MERKLE PROOFS · ED25519 · V1.6.0
+  </text>
+</svg>

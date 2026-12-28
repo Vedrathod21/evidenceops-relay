@@ -1,6 +1,6 @@
 /**
  * Cryptographic primitives for immutable evidence chains.
- * SHA-256 content hashing + hash chaining + optional Ed25519 signatures.
+ * SHA-256 content hashing + Merkle tree root + hash chaining + Ed25519 signatures.
  * Byte-for-byte compatible with the original Python EvidenceOps Relay store format.
  */
 
@@ -9,11 +9,13 @@ import {
   createPrivateKey,
   createPublicKey,
   generateKeyPairSync,
+  randomUUID,
   sign as cryptoSign,
   verify as cryptoVerify,
   type KeyObject,
 } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 
 // ASN.1 DER SPKI prefix for a raw 32-byte Ed25519 public key (RFC 8410)
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
@@ -26,9 +28,41 @@ export function sha256Bytes(data: Buffer | string): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
+const HASH_CHUNK_BYTES = 64 * 1024;
+
 export function sha256File(filePath: string): string {
-  const data = fs.readFileSync(filePath);
-  return sha256Bytes(data);
+  const hash = createHash('sha256');
+  const buf = Buffer.allocUnsafe(HASH_CHUNK_BYTES);
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    while (true) {
+      const bytesRead = fs.readSync(fd, buf, 0, HASH_CHUNK_BYTES, null);
+      if (bytesRead === 0) break;
+      hash.update(buf.subarray(0, bytesRead));
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  return hash.digest('hex');
+}
+
+/**
+ * Atomic file write using temp-file + fsync + rename in the same directory
+ * so a crash mid-write cannot corrupt chain.json or state files.
+ */
+export function writeFileAtomic(filePath: string, data: Buffer | string, mode?: number): void {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = path.join(dir, `.${path.basename(filePath)}.${randomUUID().slice(0, 8)}.tmp`);
+  const buf = typeof data === 'string' ? Buffer.from(data, 'utf-8') : data;
+  const fd = fs.openSync(tmpPath, 'w', mode ?? 0o644);
+  try {
+    fs.writeFileSync(fd, buf);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmpPath, filePath);
 }
 
 function sortJsonValue(value: unknown): unknown {
@@ -48,6 +82,150 @@ function sortJsonValue(value: unknown): unknown {
 /** Deterministic JSON for hashing (mirrors Python json.dumps sort_keys=True, separators=(",", ":")). */
 export function canonicalJson(obj: unknown): Buffer {
   return Buffer.from(JSON.stringify(sortJsonValue(obj)), 'utf-8');
+}
+
+/**
+ * Compute a deterministic binary SHA-256 Merkle root over an ordered list of hex leaf hashes.
+ * Uses domain separation prefixes (0x00 for leaves, 0x01 for internal nodes) to prevent second-preimage attacks.
+ */
+export function computeMerkleRoot(leafHashes: string[]): string | null {
+  if (leafHashes.length === 0) {
+    return null;
+  }
+  let level = leafHashes.map((leaf) => sha256Bytes(`00|${leaf}`));
+  while (level.length > 1) {
+    const next: string[] = [];
+    for (let i = 0; i < level.length; i += 2) {
+      const left = level[i];
+      const right = i + 1 < level.length ? level[i + 1] : left;
+      next.push(sha256Bytes(`01|${left}|${right}`));
+    }
+    level = next;
+  }
+  return level[0];
+}
+
+export interface MerkleProofStep {
+  position: 'left' | 'right';
+  hash: string;
+}
+
+export interface MerkleProof {
+  leaf_hash: string;
+  leaf_index: number;
+  tree_size: number;
+  merkle_root: string;
+  steps: MerkleProofStep[];
+}
+
+const HEX_64_PATTERN = /^[0-9a-f]{64}$/;
+
+/**
+ * Generate a domain-separated binary Merkle inclusion proof for the leaf at `index`.
+ * Mirrors `computeMerkleRoot` exactly (`00|leaf`, `01|left|right`, odd duplication).
+ */
+export function computeMerkleProof(leafHashes: string[], index: number): MerkleProof | null {
+  if (leafHashes.length === 0 || !Number.isInteger(index) || index < 0 || index >= leafHashes.length) {
+    return null;
+  }
+  let level = leafHashes.map((leaf) => sha256Bytes(`00|${leaf}`));
+  let cursor = index;
+  const steps: MerkleProofStep[] = [];
+
+  while (level.length > 1) {
+    const isRight = cursor % 2 === 1;
+    const siblingIndex = isRight ? cursor - 1 : cursor + 1 < level.length ? cursor + 1 : cursor;
+    steps.push({
+      position: isRight ? 'left' : 'right',
+      hash: level[siblingIndex],
+    });
+
+    const next: string[] = [];
+    for (let i = 0; i < level.length; i += 2) {
+      const left = level[i];
+      const right = i + 1 < level.length ? level[i + 1] : left;
+      next.push(sha256Bytes(`01|${left}|${right}`));
+    }
+    level = next;
+    cursor = Math.floor(cursor / 2);
+  }
+
+  return {
+    leaf_hash: leafHashes[index],
+    leaf_index: index,
+    tree_size: leafHashes.length,
+    merkle_root: level[0],
+    steps,
+  };
+}
+
+/**
+ * Independently verify a Merkle inclusion proof in O(log n) steps without needing other leaves.
+ */
+export function verifyMerkleProof(proof: unknown): {
+  valid: boolean;
+  computed_root: string | null;
+  expected_root: string | null;
+  error?: string;
+} {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) {
+    return { valid: false, computed_root: null, expected_root: null, error: 'Proof must be a JSON object' };
+  }
+  const obj = proof as Record<string, unknown>;
+  const leafHash = typeof obj.leaf_hash === 'string' ? obj.leaf_hash : '';
+  const expectedRoot = typeof obj.merkle_root === 'string' ? obj.merkle_root : '';
+  const steps = obj.steps;
+
+  if (!HEX_64_PATTERN.test(leafHash) || !HEX_64_PATTERN.test(expectedRoot)) {
+    return {
+      valid: false,
+      computed_root: null,
+      expected_root: expectedRoot || null,
+      error: 'leaf_hash and merkle_root must be 64-character lowercase SHA-256 hex strings',
+    };
+  }
+  if (!Array.isArray(steps) || steps.length > 64) {
+    return {
+      valid: false,
+      computed_root: null,
+      expected_root: expectedRoot,
+      error: 'steps must be an array with at most 64 entries',
+    };
+  }
+
+  let current = sha256Bytes(`00|${leafHash}`);
+  for (const rawStep of steps) {
+    if (!rawStep || typeof rawStep !== 'object' || Array.isArray(rawStep)) {
+      return {
+        valid: false,
+        computed_root: null,
+        expected_root: expectedRoot,
+        error: 'Each proof step must be an object',
+      };
+    }
+    const step = rawStep as Record<string, unknown>;
+    const position = step.position;
+    const siblingHash = typeof step.hash === 'string' ? step.hash : '';
+    if ((position !== 'left' && position !== 'right') || !HEX_64_PATTERN.test(siblingHash)) {
+      return {
+        valid: false,
+        computed_root: null,
+        expected_root: expectedRoot,
+        error: 'Invalid proof step position or hash',
+      };
+    }
+    current =
+      position === 'left'
+        ? sha256Bytes(`01|${siblingHash}|${current}`)
+        : sha256Bytes(`01|${current}|${siblingHash}`);
+  }
+
+  return {
+    valid: current === expectedRoot,
+    computed_root: current,
+    expected_root: expectedRoot,
+    ...(current === expectedRoot ? {} : { error: 'Computed Merkle root does not match expected root' }),
+  };
 }
 
 export interface HashChainEntry {
@@ -108,6 +286,10 @@ export class HashChain {
     return true;
   }
 
+  merkleRoot(): string | null {
+    return computeMerkleRoot(this.entries.map((entry) => entry.chain_hash));
+  }
+
   tip(): string | null {
     return this.entries.length > 0 ? this.entries[this.entries.length - 1].chain_hash : null;
   }
@@ -146,6 +328,10 @@ export class Signer {
 
   publicKeyHex(): string {
     return this.publicKeyBytes.toString('hex');
+  }
+
+  keyFingerprint(): string {
+    return sha256Bytes(this.publicKeyHex()).slice(0, 16);
   }
 
   sign(data: Buffer): string {
